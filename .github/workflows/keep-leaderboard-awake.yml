@@ -1,0 +1,42 @@
+# Supabase pauses free projects after a week with little database activity.
+# This reads the leaderboard every 3 days so it stays awake even when nobody plays.
+# GitHub turns off scheduled jobs after 60 days with no repo activity, so once a month
+# it also updates last-checked.txt, which counts as activity.
+name: Keep leaderboard awake
+
+on:
+  schedule:
+    - cron: "23 17 */3 * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Read the leaderboard
+        env:
+          URL: https://gsazzufdshnbzwcubrrc.supabase.co/rest/v1
+          # Publishable key: the same one the game uses in the browser. Read-only here.
+          KEY: sb_publishable_TY0hqA7N-CtbZfzre5A-aQ_eiOASYrP
+        run: |
+          curl -fsS --retry 3 --retry-delay 20 "$URL/scores?select=day&limit=1" -H "apikey: $KEY"
+          curl -fsS --retry 3 --retry-delay 20 "$URL/all_time?select=best&limit=1" -H "apikey: $KEY"
+          echo "Leaderboard answered."
+
+      - uses: actions/checkout@v4
+
+      - name: Monthly repo activity
+        run: |
+          # The */3 schedule always runs on the 1st, so this commits once a month (and on manual runs).
+          if [ "$(date -u +%d)" != "01" ] && [ "${{ github.event_name }}" != "workflow_dispatch" ]; then
+            echo "Not the 1st, skipping."; exit 0
+          fi
+          date -u +"Leaderboard last checked %Y-%m-%d %H:%M UTC" > last-checked.txt
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add last-checked.txt
+          git commit -m "Keep the leaderboard check scheduled" || exit 0
+          git push

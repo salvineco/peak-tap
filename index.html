@@ -6,7 +6,7 @@
 <title>Peak Tap Washington</title>
 <meta name="description" content="Tap the map where you think each of Washington's 50 tallest peaks is. Five new peaks every day.">
 <meta property="og:title" content="Peak Tap Washington">
-<meta property="og:description" content="How well do you know Washington's 50 tallest peaks?">
+<meta property="og:description" content="How well do you know Washington's 50 tallest peaks? Play the daily game and see where you land on the leaderboard.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0f4540" media="(prefers-color-scheme:light)">
 <meta name="theme-color" content="#0c312f" media="(prefers-color-scheme:dark)">
@@ -60,7 +60,8 @@ h1 svg{width:28px;height:24px}
 #prog{display:flex;gap:3px;min-height:26px}
 @media(max-width:899px){.peaks #sign{display:none}.peaks header{padding-bottom:4px}}
 #prog svg{width:27px;height:26px;display:block}
-@media(max-width:420px){.tabs button{white-space:nowrap;padding:0 8px;font-size:17px}h1 span{display:none}}
+@media(max-width:420px){.tabs button{white-space:nowrap;padding:0 7px;font-size:17px}h1 span{display:none}}
+@media(max-width:350px){.tabs button{padding:0 5px;font-size:16px}h1 svg{width:22px}}
 </style>
 <div id="app">
 <header>
@@ -69,6 +70,7 @@ h1 svg{width:28px;height:24px}
     <button id="t-daily" role="tab" aria-selected="true">Daily</button>
     <button id="t-practice" role="tab" aria-selected="false">Practice</button>
     <button id="t-peaks" role="tab" aria-selected="false">Peaks</button>
+    <button id="t-board" role="tab" aria-selected="false">Board</button>
   </div>
 </header>
 <section id="sign" aria-live="polite">
@@ -121,6 +123,23 @@ h1 svg{width:28px;height:24px}
 #rounds b{font-weight:600}
 #rounds i{grid-column:1/-1;height:7px;border-radius:9px;background:var(--rule);overflow:hidden}
 #rounds i::before{content:"";display:block;height:100%;width:var(--w);background:var(--red);border-radius:9px}
+#post{display:flex;gap:8px;margin:0 0 8px}
+#lb-name{flex:1;min-height:52px;border-radius:12px;border:1.5px solid var(--rule);background:var(--chip);padding:0 12px;font-size:16px;-webkit-user-select:text;user-select:text}
+#post .btn{flex:0 0 auto;width:auto;padding:0 16px}
+#lb-msg{margin:0 0 10px;color:var(--soft);font-size:15px}#lb-msg:empty{display:none}
+#lb-msg button{color:light-dark(#b72a10,#ff8d6b);font-weight:600;text-decoration:underline;padding:4px 0;min-height:32px}
+#lb{max-width:560px;width:100%;margin:0 auto;max-height:min(60vh,520px);overflow:auto;overscroll-behavior:contain}
+.seg{display:flex;gap:6px;margin:0 0 6px}
+.seg button{flex:1;min-height:44px;border-radius:10px;background:var(--chip);font-weight:600;font-size:15px}
+.seg button[aria-pressed=true]{background:var(--sign);color:#fff}
+#lb-list{list-style:none;margin:0;padding:0}
+#lb-list li{display:grid;grid-template-columns:30px minmax(0,1fr) auto;gap:0 10px;align-items:center;padding:9px 6px;border-bottom:1px solid var(--rule)}
+#lb-list li.me{background:var(--chip);border-radius:10px}
+#lb-list .rk{color:var(--soft);font-variant-numeric:tabular-nums}
+#lb-list b{display:block;font-weight:600;line-height:1.2;overflow-wrap:anywhere}#lb-list small{font-size:14px;color:var(--soft)}
+#lb-list .sc{font:700 24px/1 "Barlow Condensed","Arial Narrow",sans-serif;font-variant-numeric:tabular-nums}
+#lb-list .gap{border:0;color:var(--soft);padding:2px 6px;display:block}
+#lb-note{margin:10px 0 0;font-size:14px;color:var(--soft)}
 </style>
     <div id="play"><div class="row"><button id="hint" class="btn alt">Hint, −20</button><button id="lock" class="btn go" disabled>Tap to place your flag</button></div></div>
     <div id="reveal" class="card" hidden aria-live="polite">
@@ -130,6 +149,8 @@ h1 svg{width:28px;height:24px}
     </div>
     <div id="end" class="card" hidden>
             <ol id="rounds"></ol>
+            <form id="post" novalidate><input id="lb-name" maxlength="20" placeholder="Your name for the board" aria-label="Your name for the leaderboard" autocomplete="nickname" enterkeyhint="send"><button id="lb-post" class="btn go" type="submit">Post</button></form>
+            <p id="lb-msg" aria-live="polite"></p>
             <div class="row"><button id="copy" class="btn alt">Share result</button><button id="again" class="btn go">Practice</button></div>
     </div>
 <style>
@@ -159,9 +180,15 @@ h1 svg{width:28px;height:24px}
  #sheet>*{max-width:none;margin:0;box-shadow:none;flex:none}#end{max-height:none}
  #sheet>#book{flex:1;min-height:0;max-height:none;margin:0 -12px -12px;border-radius:0}
  #sheet>#how{display:block}
+ #sheet>#lb{flex:1;min-height:0;max-height:none;margin:0 -12px -12px;border-radius:0;padding:14px 16px}
 }
 </style>
     <p id="how">A direct hit earns full marks. You keep about 70% at 10 miles off and 40% at 25. The third peak counts double, and the last two count triple. Hints take 20 points off before the multiplier.</p>
+    <div id="lb" class="card" hidden>
+      <div class="seg" role="group" aria-label="Which leaderboard"><button id="lb-today" aria-pressed="true">Today</button><button id="lb-all" aria-pressed="false">All time</button></div>
+      <ol id="lb-list"></ol>
+      <p id="lb-note"></p>
+    </div>
     <div id="info" class="card" hidden></div>
     <div id="book" class="card" hidden>
       <div class="find"><input id="q" type="search" placeholder="Search peaks or ranges" aria-label="Search peaks or ranges" autocomplete="off"></div>
@@ -230,13 +257,18 @@ const PEAKS=[
 {
 const $=i=>document.getElementById(i), css=n=>getComputedStyle(document.documentElement).getPropertyValue(n);
 const canShare=!!navigator.share&&matchMedia('(pointer:coarse)').matches;
+const SB='https://gsazzufdshnbzwcubrrc.supabase.co/rest/v1/',SK='sb_publishable_TY0hqA7N-CtbZfzre5A-aQ_eiOASYrP';
+const esc=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+async function api(path,o={}){const a=new AbortController(),t=setTimeout(()=>a.abort(),9000);
+ try{const r=await fetch(SB+path,{...o,signal:a.signal,headers:{apikey:SK,'Content-Type':'application/json',...(o.headers||{})}});return r}finally{clearTimeout(t)}}
 const calm=matchMedia('(prefers-reduced-motion:reduce)');
 const MULT=[1,1,2,3,3], RED='#ff4a26', HINT=20, KEY='peaktap-v1';
 const TOWNS=[['Seattle',47.606,-122.332,0],['Spokane',47.659,-117.425,0],['Yakima',46.602,-120.506,0],['Bellingham',48.752,-122.479,0],['Wenatchee',47.424,-120.31,0],['Vancouver',45.631,-122.672,0],['Tri-Cities',46.23,-119.18,0],['Olympia',47.038,-122.9,0],['Tacoma',47.253,-122.444,1],['Everett',47.979,-122.202,1],['Port Angeles',48.118,-123.431,1],['Aberdeen',46.975,-123.816,1],['Walla Walla',46.065,-118.343,1],['Moses Lake',47.13,-119.278,1],['Omak',48.411,-119.528,1],['Ellensburg',46.997,-120.548,1],['Winthrop',48.478,-120.186,2],['Leavenworth',47.596,-120.661,2],['Darrington',48.255,-121.602,2],['Marblemount',48.529,-121.44,2],['Stehekin',48.309,-120.657,2],['Packwood',46.607,-121.671,2],['Trout Lake',45.997,-121.528,2],['Mazama',48.592,-120.404,2]];
 
 /* saved progress: one viewer, one browser */
-let S={days:{},best:{},deck:25,towns:true,run:null};
+let S={days:{},best:{},deck:25,towns:true,run:null,name:'',pid:'',posted:{}};
 try{Object.assign(S,JSON.parse(localStorage.getItem(KEY)||'{}'))}catch(e){}
+if(!S.pid){const b=crypto.getRandomValues(new Uint8Array(16));b[6]=b[6]&15|64;b[8]=b[8]&63|128;const h=[...b].map(x=>x.toString(16).padStart(2,'0')).join('');S.pid=`${h.slice(0,8)}-${h.slice(8,12)}-${h.slice(12,16)}-${h.slice(16,20)}-${h.slice(20)}`}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
 
 /* dates and the daily set */
@@ -294,7 +326,7 @@ function draw(now){
  c.strokeStyle=C.line;c.lineWidth=2.2/k;c.setLineDash([7/k,4/k]);c.stroke(L.border);c.setLineDash([]);
  c.setTransform(D,0,0,D,0,0);
  const used=[];
- if(view==='peaks')drawPeaks(used);else drawGame(used,now);
+ if(view==='peaks')drawPeaks(used);else if(view!=='board')drawGame(used,now);
  if(S.towns)drawTowns(used);
  if(keys){c.strokeStyle='#fff';c.lineWidth=4;cross();c.strokeStyle='#10262b';c.lineWidth=2;cross()}
 }
@@ -347,6 +379,7 @@ cv.addEventListener('keydown',e=>{const s=60/V.k,m={ArrowLeft:[-s,0],ArrowRight:
  if(m){keys=true;V.x+=m[0];V.y+=m[1];clampV(V);dirty=true;e.preventDefault()}else if(e.key==='+'||e.key==='=')zoom(1.5);else if(e.key==='-')zoom(1/1.5);else if(e.key==='Enter'||e.key===' '){e.preventDefault();tap(W/2,H/2)}});
 cv.addEventListener('blur',()=>{keys=false;dirty=true});
 function tap(x,y){
+ if(view==='board')return;
  if(view==='peaks'){let b=-1,bd=26;PEAKS.forEach((p,i)=>{const[a,c]=toS(...proj(p[3],p[4])),d=Math.hypot(a-x,c-y);if(d<bd){bd=d;b=i}});pick(b,false);return}
  if(!run||run.done||run.g.length>R())return;
  flag=unproj(...toW(x,y));drop=performance.now();dirty=true;const b=$('lock');b.disabled=false;b.textContent='Lock it in'}
@@ -363,8 +396,11 @@ function start(kind,force){
  else{if(force||!S.run||S.run.deck!==S.deck)S.run={kind,deck:S.deck,set:shuffle([...Array(S.deck).keys()],Math.random).slice(0,5),at:0,g:[],hint:null,done:false};run=S.run}
  flag=null;save();paint();if(run.done)fitAll();else if(run.g.length>R())fitRound();else home()}
 function paint(){
- const pk=view==='peaks';document.body.classList.toggle('peaks',pk);
- for(const v of['daily','practice','peaks'])$('t-'+v).setAttribute('aria-selected',v===view);
+ const pk=view==='peaks',bd=view==='board';document.body.classList.toggle('peaks',pk);
+ for(const v of['daily','practice','peaks','board'])$('t-'+v).setAttribute('aria-selected',v===view);
+ $('lb').hidden=!bd;
+ if(bd){for(const i of['deck','book','info','play','reveal','end','how'])$(i).hidden=true;$('prog').innerHTML='';
+  T('kick','Everyone who plays the daily game');T('ask','Leaderboard');T('sub',lbView==='today'?'Today’s scores, highest first.':'Best daily scores, games played and longest streaks.');sb();size();dirty=true;return}
  $('deck').hidden=view!=='practice';$('book').hidden=!pk;$('info').hidden=!pk||sel<0;$('prog').innerHTML='';
  $('deck').innerHTML=[10,25,50].map(n=>`<button id="deck-${n}" data-n="${n}" aria-pressed="${S.deck===n}">${n===50?'All 50':'Top '+n}</button>`).join('');
  const shown=!pk&&run.g.length>R()&&!run.done;
@@ -387,6 +423,10 @@ function hint(){const p=target(),r=Math.random,a=r()*6.283,d=8+r()*17;run.hint=[
  const c=proj(...run.hint),m=32*perMile(run.hint[0]);fit([[c[0]-m,c[1]-m],[c[0]+m,c[1]+m]],2);T('sub',`Somewhere in the circle: ${p[5]}`)}
 function streak(){let n=0,d=new Date();if(!(S.days[iso(d)]||{}).done)d.setDate(d.getDate()-1);while((S.days[iso(d)]||{}).done){n++;d.setDate(d.getDate()-1)}return n}
 function ending(){
+ const dy=view==='daily',mine=dy&&S.posted[run.key];$('post').hidden=!dy||!!mine;
+ if(dy&&!mine){$('lb-name').value=S.name||'';$('lb-post').disabled=false;$('lb-post').textContent='Post';if(!$('lb-msg').dataset.keep)$('lb-msg').textContent='Post your score to the leaderboard.'}
+ if(mine)$('lb-msg').innerHTML=`Posted as ${esc(mine.name)}${mine.rank?`, ${ord(mine.rank)} of ${mine.of} so far today`:''}. <button id="lb-see" type="button">See the leaderboard</button>`;
+ if(!dy)$('lb-msg').textContent='';delete $('lb-msg').dataset.keep;
  $('rounds').innerHTML=run.g.map((g,i)=>`<li><span><b>${PEAKS[run.set[i]][0]}</b>, ${g.d<10?g.d.toFixed(1):Math.round(g.d)} mi</span><span>${g.s*MULT[i]} of ${MULT[i]*100}</span><i style="--w:${g.s}%"></i></li>`).join('');
  T('again',view==='daily'?'Practice':'Play again');T('copy',canShare?'Share result':'Copy result')}
 const shareText=()=>`Peak Tap Washington, ${view==='daily'?nice(run.key):'practice'}\n${run.g.map(g=>g.s>=85?'🟩':g.s>=60?'🟨':g.s>=30?'🟧':'🟥').join('')} ${total(run)}/1000`;
@@ -400,10 +440,46 @@ function pick(i,go=true){sel=i;const o=$('info');if(i<0){o.hidden=true}else{cons
  $('book').hidden=innerWidth<900&&i>=0;
  document.querySelectorAll('#list [aria-current]').forEach(b=>b.setAttribute('aria-current',+b.dataset.i===i));dirty=true;
  if(i>=0){const c=proj(PEAKS[i][3],PEAKS[i][4]),r=go?90:60;if(go)fit([[c[0]-r,c[1]-r],[c[0]+r,c[1]+r]],1.7);else{const p=pads(),s=toS(...c);if(s[1]>H-p.b||s[1]<40)fly({k:V.k,x:V.x,y:c[1]-((p.t+(H-p.t-p.b)/2)-H/2)/V.k})}}}
-function show(v){view=v;sel=-1;if(v==='peaks'){paint();if(ready)home()}else start(v)}
+function show(v){view=v;sel=-1;try{history.replaceState(null,'',v==='board'?'#board':location.pathname+location.search)}catch(e){}
+ if(v==='peaks'||v==='board'){paint();if(ready)home();if(v==='board')board()}else start(v)}
+
+/* leaderboard */
+let lbView='today';
+const avgMi=r=>+(r.g.reduce((a,g)=>a+g.d,0)/5).toFixed(1);
+async function post(e){e.preventDefault();if(!run||!run.done||view!=='daily')return;
+ const n=$('lb-name').value.replace(/\s+/g,' ').trim().slice(0,20),b=$('lb-post'),m=$('lb-msg');
+ if(!n){m.textContent='Add a name first.';$('lb-name').focus();return}
+ S.name=n;save();b.disabled=true;b.textContent='Posting…';const score=total(run),day=run.key;
+ try{const r=await api('scores',{method:'POST',headers:{Prefer:'return=minimal'},body:JSON.stringify({player:S.pid,day,name:n,score,miles:avgMi(run)})});
+  if(!r.ok&&r.status!==409)throw new Error(r.status);
+  const mine=S.posted[day]={name:n,score};
+  try{const all=await(await api(`scores?select=score&day=eq.${day}`)).json();mine.rank=all.filter(x=>x.score>score).length+1;mine.of=all.length}catch(x){}
+  save();if(run.key===day)ending()}
+ catch(x){b.disabled=false;b.textContent='Post';m.dataset.keep=1;m.textContent=x.message==='401'?'That game is too old to post now. Post on the day you play.':'Couldn’t reach the leaderboard. Check your connection and try again.'}}
+async function board(){const L=$('lb-list'),N=$('lb-note'),want=lbView,k=iso(new Date());
+ $('lb-today').setAttribute('aria-pressed',want==='today');$('lb-all').setAttribute('aria-pressed',want==='all');
+ L.innerHTML='<li class="gap">Loading scores…</li>';N.textContent='';
+ const row=(i,name,detail,score,me)=>`<li class="${me?'me':''}"><span class="rk">${i}</span><span><b>${esc(name)}${me?' (you)':''}</b><small>${detail}</small></span><span class="sc">${score}</span></li>`;
+ try{
+  if(want==='today'){
+   const d=await(await api(`scores?select=name,score,miles&day=eq.${k}&order=score.desc,created_at.asc&limit=500`)).json();if(lbView!==want)return;
+   if(!Array.isArray(d))throw 0;const mine=S.posted[k];let mi=mine?d.findIndex(x=>x.name===mine.name&&x.score===mine.score):-1;
+   const top=d.slice(0,10).map((x,i)=>row(i+1,x.name,`${x.miles} mi off on average`,fmt(x.score),i===mi));
+   if(mi>=10)top.push('<li class="gap">…</li>',row(mi+1,d[mi].name,`${d[mi].miles} mi off on average`,fmt(d[mi].score),true));
+   L.innerHTML=top.join('')||'<li class="gap">No scores yet today. Finish the daily game and post yours to be first.</li>';
+   N.textContent=d.length?`${d.length} ${d.length===1?'player':'players'} today. Scores reset with the new peaks at midnight.`:'';
+   if(!mine&&!(S.days[k]||{}).done)N.textContent+=(N.textContent?' ':'')+'Play today’s daily game to get on the board.'}
+  else{
+   const d=await(await api('all_time?select=name,best,played,streak&order=best.desc,played.desc&limit=50')).json();if(lbView!==want)return;
+   if(!Array.isArray(d))throw 0;
+   L.innerHTML=d.map((x,i)=>row(i+1,x.name,`${x.played} ${x.played===1?'game':'games'}, longest streak ${x.streak} ${x.streak===1?'day':'days'}`,fmt(x.best),!!S.name&&x.name===S.name)).join('')||'<li class="gap">No scores yet. Finish a daily game and post it to start the board.</li>';
+   N.textContent=d.length?'Ranked by best single daily score.':''}}
+ catch(x){if(lbView===want){L.innerHTML='<li class="gap">The leaderboard can’t be reached right now. The game still works, so try again later.</li>'}}}
 
 /* wiring */
-$('t-daily').onclick=()=>show('daily');$('t-practice').onclick=()=>show('practice');$('t-peaks').onclick=()=>show('peaks');
+$('t-daily').onclick=()=>show('daily');$('t-practice').onclick=()=>show('practice');$('t-peaks').onclick=()=>show('peaks');$('t-board').onclick=()=>show('board');
+$('post').onsubmit=post;$('lb-msg').onclick=e=>{if(e.target.id==='lb-see')show('board')};
+$('lb-today').onclick=()=>{lbView='today';paint();board()};$('lb-all').onclick=()=>{lbView='all';paint();board()};
 $('deck').onclick=e=>{const b=e.target.closest('button');if(b){S.deck=+b.dataset.n;start('practice',true)}};
 $('lock').onclick=lock;$('next').onclick=next;$('hint').onclick=hint;
 $('again').onclick=()=>{if(view==='daily'){view='practice';start('practice',S.run&&S.run.done)}else start('practice',true)};
@@ -415,7 +491,7 @@ $('towns').onclick=()=>{S.towns=!S.towns;$('towns').setAttribute('aria-pressed',
 $('q').oninput=rows;$('list').onclick=e=>{const b=e.target.closest('button');if(b)pick(+b.dataset.i)};
 
 function size(){const r=$('stage').getBoundingClientRect(),d=Math.min(2.5,devicePixelRatio||1);if(r.width===W&&r.height===H&&d===D)return;W=r.width||1;H=r.height||1;D=d;cv.width=Math.round(W*D);cv.height=Math.round(H*D);if(G)clampV(V);dirty=true}
-const stageRO=new ResizeObserver(()=>{const a=W;size();if(G&&ready&&Math.abs(a-W)>40){if(view!=='peaks'&&run&&run.done)fitAll();else home(0)}});stageRO.observe($('stage'));
+const stageRO=new ResizeObserver(()=>{const a=W;size();if(G&&ready&&Math.abs(a-W)>40){if(view!=='peaks'&&view!=='board'&&run&&run.done)fitAll();else home(0)}});stageRO.observe($('stage'));
 const sb=()=>document.documentElement.style.setProperty('--sb',$('sign').getBoundingClientRect().bottom+'px');
 const signRO=new ResizeObserver(sb);signRO.observe($('sign'));
 let theme='';
@@ -428,6 +504,7 @@ matchMedia('(prefers-color-scheme:dark)').addEventListener('change',skin);
  try{G=GEO}catch(e){T('kick','Something went wrong');T('sub','The map didn’t load. Reload the page to try again.');return}
  L={land:new Path2D(G.land),lakes:new Path2D(G.lakes),big:new Path2D(G.big),rivers:new Path2D(G.rivers),border:new Path2D(G.border),out:new Path2D(`M-400-400H${G.w+400}V${G.h+400}H-400Z`+G.wa)};
  size();ready=true;start('daily');home(0);if(run.done)fitAll();else if(run.g.length>R())fitRound();
+ if(location.hash==='#board')show('board');
  const loop=t=>{draw(t);requestAnimationFrame(loop)};requestAnimationFrame(loop);
  document.fonts&&document.fonts.ready.then(()=>{dirty=true})})();
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&ready&&view==='daily'&&run.key!==iso(new Date()))start('daily')});
