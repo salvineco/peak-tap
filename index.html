@@ -53,6 +53,12 @@ h1 svg{width:28px;height:24px}
 .board{border:2px solid var(--signline);border-radius:12px;padding:10px 14px 11px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;align-items:center}
 .board p{margin:0;color:#cfe6df;font-size:15px}
 .board h2,.board #sub{grid-column:1/-1}
+#clock{grid-column:1/-1;display:flex;align-items:center;gap:10px;margin-top:9px}
+#clock-bar{flex:1;height:9px;border-radius:9px;background:#ffffff2e;overflow:hidden}
+#clock-i{display:block;height:100%;width:100%;background:#ff7a52;border-radius:9px}
+#clock-n{font:700 24px/1 "Barlow Condensed","Arial Narrow",sans-serif;min-width:48px;text-align:right;font-variant-numeric:tabular-nums}
+#clock.low #clock-i{background:#ff3b1f}#clock.low #clock-n{color:#ffb39e}
+#quit{margin-left:auto;min-height:40px;padding:0 14px;border:2px solid var(--signline);border-radius:9px;color:#fff;font-weight:600;font-size:15px}
 .board h2{margin:0;font-size:clamp(30px,8.6vw,42px);text-wrap:balance}
 #deck{display:flex;gap:6px;padding:0 0 9px}
 #deck button{flex:1;min-height:44px;border-radius:9px;border:2px solid var(--signline);font-weight:600;font-size:15px;color:#e5f3ef}
@@ -66,18 +72,20 @@ h1 svg{width:28px;height:24px}
 <div id="app">
 <header>
   <h1 aria-label="Peak Tap"><svg viewBox="0 0 28 24" aria-hidden="true"><path d="M1 23 11 5l5 8 3-4 8 14z" fill="#8fc3b4"/><path d="M11 5l4.6 7.4-2.4 1.8-2.4-2-2.7 2.2-1.4-1.5z" fill="#fff"/><path d="M11 5V0l6 2-6 2.2" fill="#ff5a34"/></svg><span>Peak Tap</span></h1>
-  <div class="tabs" role="tablist" aria-label="Mode">
+  <div class="tabs" id="tabs" role="tablist" aria-label="Mode">
     <button id="t-daily" role="tab" aria-selected="true">Daily</button>
     <button id="t-practice" role="tab" aria-selected="false">Practice</button>
     <button id="t-peaks" role="tab" aria-selected="false">Peaks</button>
     <button id="t-board" role="tab" aria-selected="false">Board</button>
   </div>
+  <button id="quit" hidden>Quit game</button>
 </header>
 <section id="sign" aria-live="polite">
   <div id="deck" role="group" aria-label="Which peaks to practice" hidden></div>
   <div class="board">
     <p id="kick">Loading the map…</p><div id="prog" aria-hidden="true"></div>
     <h2 id="ask">Peak Tap</h2><p id="sub">Tap the map where you think each peak is.</p>
+    <div id="clock" hidden aria-hidden="true"><span id="clock-bar"><i id="clock-i"></i></span><b id="clock-n">30</b></div>
   </div>
 </section>
 <style>
@@ -124,6 +132,9 @@ h1 svg{width:28px;height:24px}
 #rounds i{grid-column:1/-1;height:7px;border-radius:9px;background:var(--rule);overflow:hidden}
 #rounds i::before{content:"";display:block;height:100%;width:var(--w);background:var(--red);border-radius:9px}
 #post{display:flex;gap:8px;margin:0 0 8px}
+#intro,#qc{max-width:560px;width:100%;margin:0 auto}
+#rules{margin:0 0 14px;padding:0;list-style:none;display:grid;gap:9px;font-size:15px}#rules b{font-weight:600}
+#qc h3{margin:0;font:700 26px/1.1 "Barlow Condensed","Arial Narrow",sans-serif}
 #lb-name{flex:1;min-height:52px;border-radius:12px;border:1.5px solid var(--rule);background:var(--chip);padding:0 12px;font-size:16px;-webkit-user-select:text;user-select:text}
 #post .btn{flex:0 0 auto;width:auto;padding:0 16px}
 #lb-msg{margin:0 0 10px;color:var(--soft);font-size:15px}#lb-msg:empty{display:none}
@@ -141,6 +152,11 @@ h1 svg{width:28px;height:24px}
 #lb-list .gap{border:0;color:var(--soft);padding:2px 6px;display:block}
 #lb-note{margin:10px 0 0;font-size:14px;color:var(--soft)}
 </style>
+    <div id="intro" class="card" hidden>
+      <ul id="rules"><li><b>5 peaks, 30 seconds each.</b> Tap where you think each one is, then lock it in. If time runs out, a placed flag counts and no flag scores zero.</li><li><b>Closer is better.</b> The third peak counts double and the last two count triple.</li><li><b>No pausing.</b> Once you start, Practice, Peaks and the Board stay locked until you finish or quit.</li></ul>
+      <button id="go" class="btn go">Start today’s game</button>
+    </div>
+    <div id="qc" class="card" hidden role="alertdialog" aria-labelledby="qc-h" aria-describedby="qc-p"><h3 id="qc-h">Quit today’s game?</h3><p id="qc-p">Peaks you haven’t answered score zero, and you can’t replay today. The timer keeps running while you decide.</p><div class="row"><button id="qc-keep" class="btn alt">Keep playing</button><button id="qc-quit" class="btn go">Quit</button></div></div>
     <div id="play"><div class="row"><button id="hint" class="btn alt">Hint, −20</button><button id="lock" class="btn go" disabled>Tap to place your flag</button></div></div>
     <div id="reveal" class="card" hidden aria-live="polite">
       <div class="top"><span id="r-dist" class="num"></span><span id="r-pts" class="num pts"></span></div>
@@ -261,6 +277,7 @@ const SB='https://gsazzufdshnbzwcubrrc.supabase.co/rest/v1/',SK='sb_publishable_
 const esc=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 async function api(path,o={}){const a=new AbortController(),t=setTimeout(()=>a.abort(),9000);
  try{const r=await fetch(SB+path,{...o,signal:a.signal,headers:{apikey:SK,'Content-Type':'application/json',...(o.headers||{})}});return r}finally{clearTimeout(t)}}
+const TL=30;
 const calm=matchMedia('(prefers-reduced-motion:reduce)');
 const MULT=[1,1,2,3,3], RED='#ff4a26', HINT=20, KEY='peaktap-v1';
 const TOWNS=[['Seattle',47.606,-122.332,0],['Spokane',47.659,-117.425,0],['Yakima',46.602,-120.506,0],['Bellingham',48.752,-122.479,0],['Wenatchee',47.424,-120.31,0],['Vancouver',45.631,-122.672,0],['Tri-Cities',46.23,-119.18,0],['Olympia',47.038,-122.9,0],['Tacoma',47.253,-122.444,1],['Everett',47.979,-122.202,1],['Port Angeles',48.118,-123.431,1],['Aberdeen',46.975,-123.816,1],['Walla Walla',46.065,-118.343,1],['Moses Lake',47.13,-119.278,1],['Omak',48.411,-119.528,1],['Ellensburg',46.997,-120.548,1],['Winthrop',48.478,-120.186,2],['Leavenworth',47.596,-120.661,2],['Darrington',48.255,-121.602,2],['Marblemount',48.529,-121.44,2],['Stehekin',48.309,-120.657,2],['Packwood',46.607,-121.671,2],['Trout Lake',45.997,-121.528,2],['Mazama',48.592,-120.404,2]];
@@ -269,6 +286,7 @@ const TOWNS=[['Seattle',47.606,-122.332,0],['Spokane',47.659,-117.425,0],['Yakim
 let S={days:{},best:{},deck:25,towns:true,run:null,name:'',pid:'',posted:{}};
 try{Object.assign(S,JSON.parse(localStorage.getItem(KEY)||'{}'))}catch(e){}
 if(!S.pid){const b=crypto.getRandomValues(new Uint8Array(16));b[6]=b[6]&15|64;b[8]=b[8]&63|128;const h=[...b].map(x=>x.toString(16).padStart(2,'0')).join('');S.pid=`${h.slice(0,8)}-${h.slice(8,12)}-${h.slice(12,16)}-${h.slice(16,20)}-${h.slice(20)}`}
+for(const d of Object.values(S.days||{}))if(d&&d.started===undefined)d.started=!!(d.done||(d.g&&d.g.length));
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
 
 /* dates and the daily set */
@@ -304,6 +322,7 @@ function zoom(f,sx=W/2,sy=H/2,ms){const[wx,wy]=toW(sx,sy),k=Math.min(maxK(),Math
 
 /* game state */
 let view='daily',run=null,flag=null,drop=0,sel=-1,keys=false,C={};
+const active=()=>!!(run&&run.kind==='daily'&&run.started&&!run.done);let asking=false;
 const R=()=>run.at, target=()=>PEAKS[run.set[R()]];
 const pts=(d,h)=>{const s=d<=.75?100:Math.round(100*Math.exp(-(d-.75)/28));return Math.max(0,h?s-HINT:s)};
 const total=r=>r.g.reduce((a,g,i)=>a+g.s*MULT[i],0);
@@ -349,13 +368,13 @@ function drawFlag(x,y,s,age,col=RED){const c=cx,b=age<380&&!calm.matches?Math.ab
  c.save();f();c.clip();c.fillStyle='#0002';c.fillRect(11,-40,5,30);c.restore();
  c.strokeStyle='#10262b';c.lineWidth=2.4;c.beginPath();c.moveTo(0,0);c.lineTo(0,-33);c.stroke();c.restore()}
 function link(a,b){const c=cx;c.beginPath();c.moveTo(...a);c.lineTo(...b);c.lineWidth=5;c.strokeStyle='#fffc';c.stroke();c.setLineDash([2,7]);c.lineWidth=3;c.strokeStyle='#d6361a';c.stroke();c.setLineDash([])}
-function drawGame(used,now){if(!run)return;
- if(run.done){run.g.forEach((g,i)=>{link(toS(...proj(g.p[0],g.p[1])),toS(...proj(PEAKS[run.set[i]][3],PEAKS[run.set[i]][4])))});
-  run.g.forEach((g,i)=>{const p=PEAKS[run.set[i]],a=toS(...proj(p[3],p[4])),b=toS(...proj(g.p[0],g.p[1]));drawFlag(...b,.62,999);used.push([a[0]-9,a[1]-9,a[0]+9,a[1]+7]);peakIcon(...a,.85)});
+function drawGame(used,now){if(!run||(run.kind==='daily'&&!run.started))return;
+ if(run.done){run.g.forEach((g,i)=>{if(g.p)link(toS(...proj(g.p[0],g.p[1])),toS(...proj(PEAKS[run.set[i]][3],PEAKS[run.set[i]][4])))});
+  run.g.forEach((g,i)=>{const p=PEAKS[run.set[i]],a=toS(...proj(p[3],p[4])),b=g.p&&toS(...proj(g.p[0],g.p[1]));if(b)drawFlag(...b,.62,999);used.push([a[0]-9,a[1]-9,a[0]+9,a[1]+7]);peakIcon(...a,.85)});
   run.g.forEach((g,i)=>{const p=PEAKS[run.set[i]];label(p[0],...toS(...proj(p[3],p[4])),used,{z:16,w:700,g:12})});return}
  const shown=run.g.length>R(),p=target();
  if(run.hint&&!shown){const h=run.hint,[x,y]=toS(...proj(h[0],h[1])),r=30*perMile(h[0])*V.k;cx.beginPath();cx.arc(x,y,r,0,7);cx.fillStyle='#ffffff30';cx.fill();cx.lineWidth=5;cx.strokeStyle='#fff';cx.stroke();cx.lineWidth=2.5;cx.strokeStyle='#d6361a';cx.setLineDash([8,6]);cx.stroke();cx.setLineDash([])}
- if(shown){const g=run.g[R()],a=toS(...proj(p[3],p[4])),b=toS(...proj(g.p[0],g.p[1]));link(b,a);used.push([b[0]-4,b[1]-36,b[0]+24,b[1]+3]);drawFlag(...b,1,999);peakIcon(...a,1.35);used.push([a[0]-14,a[1]-14,a[0]+14,a[1]+10]);label(p[0],...a,used,{z:21,w:700,g:18,h:5,force:true})}
+ if(shown){const g=run.g[R()],a=toS(...proj(p[3],p[4])),b=g.p&&toS(...proj(g.p[0],g.p[1]));if(b){link(b,a);used.push([b[0]-4,b[1]-36,b[0]+24,b[1]+3]);drawFlag(...b,1,999)}peakIcon(...a,1.35);used.push([a[0]-14,a[1]-14,a[0]+14,a[1]+10]);label(p[0],...a,used,{z:21,w:700,g:18,h:5,force:true})}
  else if(flag){const[x,y]=toS(...proj(...flag));drawFlag(x,y,1.1,now-drop);used.push([x-5,y-38,x+26,y+3])}}
 function drawPeaks(used){const q=sel;const order=PEAKS.map((p,i)=>i);
  const at=order.map(i=>toS(...proj(PEAKS[i][3],PEAKS[i][4]))),s=Math.min(1.1,.55+V.k*.28);
@@ -381,7 +400,7 @@ cv.addEventListener('blur',()=>{keys=false;dirty=true});
 function tap(x,y){
  if(view==='board')return;
  if(view==='peaks'){let b=-1,bd=26;PEAKS.forEach((p,i)=>{const[a,c]=toS(...proj(p[3],p[4])),d=Math.hypot(a-x,c-y);if(d<bd){bd=d;b=i}});pick(b,false);return}
- if(!run||run.done||run.g.length>R())return;
+ if(!run||run.done||run.g.length>R()||(run.kind==='daily'&&!run.started))return;
  flag=unproj(...toW(x,y));drop=performance.now();dirty=true;const b=$('lock');b.disabled=false;b.textContent='Lock it in'}
 
 /* rounds */
@@ -392,13 +411,17 @@ const mi=d=>d<.1?'Dead on':d<10?d.toFixed(1)+(d.toFixed(1)==='1.0'?' mile off':'
 const nice=k=>{const[y,m,d]=k.split('-').map(Number);return new Date(y,m-1,d).toLocaleDateString('en-US',{month:'long',day:'numeric'})};
 function start(kind,force){
  const k=iso(new Date());
- if(kind==='daily')run=S.days[k]||(S.days[k]={kind,key:k,set:daily(k),at:0,g:[],hint:null,done:false});
+ if(kind==='daily')run=S.days[k]||{kind,key:k,set:daily(k),at:0,g:[],hint:null,done:false,started:false};
  else{if(force||!S.run||S.run.deck!==S.deck)S.run={kind,deck:S.deck,set:shuffle([...Array(S.deck).keys()],Math.random).slice(0,5),at:0,g:[],hint:null,done:false};run=S.run}
+ if(active()&&!run.t0)run.t0=Date.now();
  flag=null;save();paint();if(run.done)fitAll();else if(run.g.length>R())fitRound();else home()}
 function paint(){
  const pk=view==='peaks',bd=view==='board';document.body.classList.toggle('peaks',pk);
  for(const v of['daily','practice','peaks','board'])$('t-'+v).setAttribute('aria-selected',v===view);
  $('lb').hidden=!bd;
+ const lk=active(),intro=view==='daily'&&run&&run.kind==='daily'&&!run.started;$('tabs').hidden=lk;$('quit').hidden=!lk;if(!lk)asking=false;$('qc').hidden=!asking;$('intro').hidden=!intro;
+ if(intro){for(const i of['deck','book','info','play','reveal','end','how','lb'])$(i).hidden=true;$('prog').innerHTML='';const st=streak();
+  T('kick',nice(run.key));T('ask','Today’s five peaks');T('sub',st?`You’re on a ${st}-day streak. Keep it going.`:'Find each one on the map before time runs out.');clock();sb();size();dirty=true;return}
  if(bd){for(const i of['deck','book','info','play','reveal','end','how'])$(i).hidden=true;$('prog').innerHTML='';
   T('kick','Everyone who plays the daily game');T('ask','Leaderboard');T('sub',lbView==='today'?'Today’s scores, highest first.':'Best daily scores, games played and longest streaks.');sb();size();dirty=true;return}
  $('deck').hidden=view!=='practice';$('book').hidden=!pk;$('info').hidden=!pk||sel<0;$('prog').innerHTML='';
@@ -408,17 +431,25 @@ function paint(){
  if(pk){T('kick','The 50 tallest, by surveyed height');T('ask','Washington’s high points');T('sub','Tap a peak or pick one from the list.');}
  else{
   $('prog').innerHTML=run.set.map((_,i)=>mtn(run.g[i]?run.g[i].s/100:0,i)).join('');
-  if(run.done){T('kick',view==='daily'?nice(run.key):'Practice, '+(run.deck===50?'all 50':'top '+run.deck));T('ask',fmt(total(run))+' of 1,000');T('sub',`${Math.round(run.g.reduce((a,g)=>a+g.d,0)/5)} miles off on average. `+(view==='daily'?`${streak()}-day streak, best score ${fmt(Math.max(...Object.values(S.days).filter(d=>d.done).map(total)))}. New peaks at midnight.`:''));ending()}
+  if(run.done){T('kick',view==='daily'?nice(run.key):'Practice, '+(run.deck===50?'all 50':'top '+run.deck));T('ask',fmt(total(run))+' of 1,000');T('sub',(run.g.some(g=>!g.miss)?`${Math.round(avgMi(run))} miles off on average. `:'No flags placed. ')+(view==='daily'?`${streak()}-day streak, best score ${fmt(Math.max(...Object.values(S.days).filter(d=>d.done).map(total)))}. New peaks at midnight.`:''));ending()}
   else{const p=target();T('kick',`Peak ${R()+1} of 5, ${MULT[R()]*100} points`);T('ask',p[0]);T('sub',`${fmt(p[1])} ft, ${run.set[R()]?ord(run.set[R()]+1)+' tallest':'the tallest'}`);
-   if(shown){const g=run.g[R()];T('r-dist',mi(g.d));T('r-pts','+'+g.s*MULT[R()]);T('r-where',`${p[5]}, ${p[7]}${g.h?'. Hint cost '+HINT+' points before the multiplier':''}`);T('r-fact',p[8]);T('next',R()===4?'See your score':'Next peak')}
+   if(shown){const g=run.g[R()];T('r-dist',g.miss?'Time’s up':mi(g.d));T('r-pts','+'+g.s*MULT[R()]);T('r-where',`${p[5]}, ${p[7]}${g.h?'. Hint cost '+HINT+' points before the multiplier':''}`);T('r-fact',p[8]);T('next',R()===4?'See your score':'Next peak')}
    else{const b=$('lock');b.disabled=!flag;b.textContent=flag?'Lock it in':'Tap to place your flag';$('hint').disabled=!!run.hint;$('hint').hidden=!!run.hint}}}
- sb();size();dirty=true}
+ clock();sb();size();dirty=true}
 function lock(){if(!flag||run.done||run.g.length>R())return;const i=run.set[R()],p=PEAKS[i],d=miles(...flag,p[3],p[4]);
  run.g.push({p:flag.map(v=>+v.toFixed(4)),d:+d.toFixed(2),s:pts(d,run.hint),h:run.hint?1:0});
  if(S.best[p[0]]==null||d<S.best[p[0]])S.best[p[0]]=+d.toFixed(1);save();rows();paint();fitRound()}
-function fitRound(){const p=target(),g=run.g[R()];fit([proj(p[3],p[4]),proj(...g.p)],1.5)}
-function fitAll(){fit(run.set.flatMap((s,i)=>[proj(PEAKS[s][3],PEAKS[s][4]),proj(...run.g[i].p)]),1.6)}
-function next(){flag=null;run.hint=null;if(R()===4){run.done=true;save();paint();fitAll()}else{run.at++;save();paint();home()}}
+function fitRound(){const p=target(),g=run.g[R()];fit([proj(p[3],p[4])].concat(g.p?[proj(...g.p)]:[]),1.5)}
+function fitAll(){fit(run.set.flatMap((s,i)=>[proj(PEAKS[s][3],PEAKS[s][4])].concat(run.g[i]&&run.g[i].p?[proj(...run.g[i].p)]:[])),1.6)}
+function next(){flag=null;run.hint=null;if(R()===4){run.done=true;asking=false;save();paint();fitAll()}else{run.at++;run.t0=Date.now();save();paint();home()}}
+function begin(){if(view!=='daily'||!run||run.started)return;run.started=true;run.t0=Date.now();S.days[run.key]=run;flag=null;save();paint();home()}
+function timeUp(){if(!active()||run.g.length>R())return;if(flag){lock();return}
+ run.g.push({p:null,d:null,s:0,h:run.hint?1:0,miss:1});save();rows();paint();fitRound()}
+function quitGame(){if(!active())return;if(run.g.length===R()&&flag)flag=null;while(run.g.length<5)run.g.push({p:null,d:null,s:0,h:0,miss:1});run.at=4;run.done=true;run.hint=null;asking=false;save();paint();fitAll()}
+function clock(){const on=active()&&run.g.length===R(),c=$('clock');c.hidden=!on;if(!on)return 0;
+ const left=Math.max(0,TL-(Date.now()-run.t0)/1000);$('clock-i').style.width=(left/TL*100)+'%';$('clock-n').textContent=Math.ceil(left)+' s';c.classList.toggle('low',left<=10);
+ if(left<=0)timeUp();return left}
+const ticker=setInterval(clock,200);
 function hint(){const p=target(),r=Math.random,a=r()*6.283,d=8+r()*17;run.hint=[+(p[3]+Math.cos(a)*d/69).toFixed(4),+(p[4]+Math.sin(a)*d/(69*Math.cos(p[3]*Math.PI/180))).toFixed(4)];save();paint();
  const c=proj(...run.hint),m=32*perMile(run.hint[0]);fit([[c[0]-m,c[1]-m],[c[0]+m,c[1]+m]],2);T('sub',`Somewhere in the circle: ${p[5]}`)}
 function streak(){let n=0,d=new Date();if(!(S.days[iso(d)]||{}).done)d.setDate(d.getDate()-1);while((S.days[iso(d)]||{}).done){n++;d.setDate(d.getDate()-1)}return n}
@@ -427,9 +458,9 @@ function ending(){
  if(dy&&!mine){$('lb-name').value=S.name||'';$('lb-post').disabled=false;$('lb-post').textContent='Post';if(!$('lb-msg').dataset.keep)$('lb-msg').textContent='Post your score to the leaderboard.'}
  if(mine)$('lb-msg').innerHTML=`Posted as ${esc(mine.name)}${mine.rank?`, ${ord(mine.rank)} of ${mine.of} so far today`:''}. <button id="lb-see" type="button">See the leaderboard</button>`;
  if(!dy)$('lb-msg').textContent='';delete $('lb-msg').dataset.keep;
- $('rounds').innerHTML=run.g.map((g,i)=>`<li><span><b>${PEAKS[run.set[i]][0]}</b>, ${g.d<10?g.d.toFixed(1):Math.round(g.d)} mi</span><span>${g.s*MULT[i]} of ${MULT[i]*100}</span><i style="--w:${g.s}%"></i></li>`).join('');
+ $('rounds').innerHTML=run.g.map((g,i)=>`<li><span><b>${PEAKS[run.set[i]][0]}</b>, ${g.miss?'no flag':(g.d<10?g.d.toFixed(1):Math.round(g.d))+' mi'}</span><span>${g.s*MULT[i]} of ${MULT[i]*100}</span><i style="--w:${g.s}%"></i></li>`).join('');
  T('again',view==='daily'?'Practice':'Play again');T('copy',canShare?'Share result':'Copy result')}
-const shareText=()=>`Peak Tap Washington, ${view==='daily'?nice(run.key):'practice'}\n${run.g.map(g=>g.s>=85?'🟩':g.s>=60?'🟨':g.s>=30?'🟧':'🟥').join('')} ${total(run)}/1000`;
+const shareText=()=>`Peak Tap Washington, ${view==='daily'?nice(run.key):'practice'}\n${run.g.map(g=>g.miss?'⬛':g.s>=85?'🟩':g.s>=60?'🟨':g.s>=30?'🟧':'🟥').join('')} ${total(run)}/1000`;
 
 /* peak list */
 function rows(){const q=$('q').value.trim().toLowerCase(),m=PEAKS.map((p,i)=>i).filter(i=>(PEAKS[i][0]+' '+PEAKS[i][5]).toLowerCase().includes(q));
@@ -440,12 +471,12 @@ function pick(i,go=true){sel=i;const o=$('info');if(i<0){o.hidden=true}else{cons
  $('book').hidden=innerWidth<900&&i>=0;
  document.querySelectorAll('#list [aria-current]').forEach(b=>b.setAttribute('aria-current',+b.dataset.i===i));dirty=true;
  if(i>=0){const c=proj(PEAKS[i][3],PEAKS[i][4]),r=go?90:60;if(go)fit([[c[0]-r,c[1]-r],[c[0]+r,c[1]+r]],1.7);else{const p=pads(),s=toS(...c);if(s[1]>H-p.b||s[1]<40)fly({k:V.k,x:V.x,y:c[1]-((p.t+(H-p.t-p.b)/2)-H/2)/V.k})}}}
-function show(v){view=v;sel=-1;try{history.replaceState(null,'',v==='board'?'#board':location.pathname+location.search)}catch(e){}
+function show(v){if(active()&&v!=='daily')v='daily';view=v;sel=-1;try{history.replaceState(null,'',v==='board'?'#board':location.pathname+location.search)}catch(e){}
  if(v==='peaks'||v==='board'){paint();if(ready)home();if(v==='board')board()}else start(v)}
 
 /* leaderboard */
 let lbView='today';
-const avgMi=r=>+(r.g.reduce((a,g)=>a+g.d,0)/5).toFixed(1);
+const avgMi=r=>{const g=r.g.filter(x=>!x.miss);return g.length?+(g.reduce((a,x)=>a+x.d,0)/g.length).toFixed(1):0};
 async function post(e){e.preventDefault();if(!run||!run.done||view!=='daily')return;
  const n=$('lb-name').value.replace(/\s+/g,' ').trim().slice(0,20),b=$('lb-post'),m=$('lb-msg');
  if(!n){m.textContent='Add a name first.';$('lb-name').focus();return}
@@ -478,7 +509,7 @@ async function board(){const L=$('lb-list'),N=$('lb-note'),want=lbView,k=iso(new
 
 /* wiring */
 $('t-daily').onclick=()=>show('daily');$('t-practice').onclick=()=>show('practice');$('t-peaks').onclick=()=>show('peaks');$('t-board').onclick=()=>show('board');
-$('post').onsubmit=post;$('lb-msg').onclick=e=>{if(e.target.id==='lb-see')show('board')};
+$('post').onsubmit=post;$('go').onclick=begin;$('quit').onclick=()=>{asking=true;paint()};$('qc-keep').onclick=()=>{asking=false;paint()};$('qc-quit').onclick=quitGame;$('lb-msg').onclick=e=>{if(e.target.id==='lb-see')show('board')};
 $('lb-today').onclick=()=>{lbView='today';paint();board()};$('lb-all').onclick=()=>{lbView='all';paint();board()};
 $('deck').onclick=e=>{const b=e.target.closest('button');if(b){S.deck=+b.dataset.n;start('practice',true)}};
 $('lock').onclick=lock;$('next').onclick=next;$('hint').onclick=hint;
@@ -505,9 +536,11 @@ matchMedia('(prefers-color-scheme:dark)').addEventListener('change',skin);
  L={land:new Path2D(G.land),lakes:new Path2D(G.lakes),big:new Path2D(G.big),rivers:new Path2D(G.rivers),border:new Path2D(G.border),out:new Path2D(`M-400-400H${G.w+400}V${G.h+400}H-400Z`+G.wa)};
  size();ready=true;start('daily');home(0);if(run.done)fitAll();else if(run.g.length>R())fitRound();
  if(location.hash==='#board')show('board');
+/* a game started in another tab locks this one too */
+addEventListener('storage',e=>{if(e.key!==KEY||!e.newValue)return;try{Object.assign(S,JSON.parse(e.newValue))}catch(x){return}const d=S.days[iso(new Date())];if(d&&d.started&&!d.done&&!active()){view='daily';start('daily')}});
  const loop=t=>{draw(t);requestAnimationFrame(loop)};requestAnimationFrame(loop);
  document.fonts&&document.fonts.ready.then(()=>{dirty=true})})();
-document.addEventListener('visibilitychange',()=>{if(!document.hidden&&ready&&view==='daily'&&run.key!==iso(new Date()))start('daily')});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&ready&&view==='daily'&&!active()&&run.key!==iso(new Date()))start('daily')});
 /* works offline once installed or visited from a website */
 if('serviceWorker'in navigator&&/^https?:$/.test(location.protocol))navigator.serviceWorker.register('sw.js').catch(()=>{});
 if(/^https?:$/.test(location.protocol)){for(const[rel,href]of[['manifest','manifest.webmanifest'],['apple-touch-icon','icon-180.png']]){const l=document.createElement('link');l.rel=rel;l.href=href;document.head.append(l)}}
